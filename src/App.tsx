@@ -29,54 +29,51 @@ function Mini({ kind }: { kind: Kind }) {
   );
 }
 
-/** A touch button that fires once on press and can auto-repeat while held. */
-function PadButton({
-  label,
-  onPress,
-  repeat = false,
-  wide = false,
-  primary = false,
-}: {
-  label: string;
-  onPress: () => void;
-  repeat?: boolean;
-  wide?: boolean;
-  primary?: boolean;
-}) {
-  const timer = useRef<number | undefined>(undefined);
-
-  const stop = () => {
-    if (timer.current !== undefined) {
-      window.clearInterval(timer.current);
-      timer.current = undefined;
-    }
-  };
-
-  useEffect(() => stop, []);
-
+function PauseIcon() {
   return (
-    <button
-      type="button"
-      className={`pad-btn${wide ? ' wide' : ''}${primary ? ' primary' : ''}`}
-      onPointerDown={(e) => {
-        e.preventDefault();
-        onPress();
-        if (repeat) timer.current = window.setInterval(onPress, 110);
-      }}
-      onPointerUp={stop}
-      onPointerLeave={stop}
-      onPointerCancel={stop}
-    >
-      {label}
-    </button>
+    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+      <rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor" />
+      <rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor" />
+    </svg>
+  );
+}
+
+function PlayIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+      <path d="M7 5v14l12-7z" fill="currentColor" />
+    </svg>
+  );
+}
+
+function RestartIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+      <path
+        d="M19 12a7 7 0 1 1-2.05-4.95"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+      />
+      <path
+        d="M19 4v5h-5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
 
 export default function App() {
   const [state, dispatch] = useReducer(reducer, undefined, () => createGame());
+  const boardRef = useRef<HTMLDivElement>(null);
 
   // Block all page-level touch movement so swipes never scroll or pull-to-refresh.
-  // Pointer events on the board still work.
+  // Pointer events on the play area still work.
   useEffect(() => {
     const block = (e: TouchEvent) => e.preventDefault();
     document.addEventListener('touchmove', block, { passive: false });
@@ -91,7 +88,7 @@ export default function App() {
     return () => window.clearInterval(id);
   }, [ms, state.over, state.paused]);
 
-  // Keyboard controls.
+  // Keyboard controls (desktop).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       let action: Action | null = null;
@@ -148,17 +145,7 @@ export default function App() {
     return () => document.removeEventListener('visibilitychange', onVisibility);
   }, []);
 
-  // Build the display grid: locked blocks, then ghost, then the active piece.
-  const view: { kind: Kind | null; ghost: boolean }[][] = state.grid.map((row) =>
-    row.map((kind) => ({ kind, ghost: false })),
-  );
-  if (state.active && !state.over) {
-    for (const { x, y } of pieceCells(state.active)) {
-      if (y >= 0) view[y][x] = { kind: state.active.kind, ghost: false };
-    }
-  }
-
-  // Touch controls on the board.
+  // Touch on the whole play area (not just the grid):
   //   Tap: rotate.  Slide sideways: move.  Slide down: soft drop.
   const gesture = useRef<{
     id: number;
@@ -170,7 +157,10 @@ export default function App() {
     moved: boolean;
   } | null>(null);
 
-  const onBoardDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+  /** Width of one board column, in screen pixels. */
+  const cellWidth = () => (boardRef.current?.getBoundingClientRect().width ?? 1) / WIDTH;
+
+  const onStageDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
     gesture.current = {
       id: e.pointerId,
@@ -183,7 +173,7 @@ export default function App() {
     };
   };
 
-  const onBoardMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+  const onStageMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     const g = gesture.current;
     if (!g || g.id !== e.pointerId) return;
 
@@ -191,8 +181,7 @@ export default function App() {
     const dy = e.clientY - g.startY;
     if (Math.hypot(dx, dy) > 8) g.moved = true;
 
-    // One step per board cell of travel.
-    const cell = e.currentTarget.getBoundingClientRect().width / WIDTH;
+    const cell = cellWidth();
 
     const targetX = Math.trunc(dx / cell);
     for (; g.stepsX < targetX; g.stepsX++) dispatch({ type: 'right' });
@@ -202,7 +191,7 @@ export default function App() {
     for (; g.stepsDown < targetDown; g.stepsDown++) dispatch({ type: 'softDrop' });
   };
 
-  const onBoardUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+  const onStageUp = (e: ReactPointerEvent<HTMLDivElement>) => {
     const g = gesture.current;
     if (!g || g.id !== e.pointerId) return;
     gesture.current = null;
@@ -210,69 +199,82 @@ export default function App() {
     if (!g.moved && quick) dispatch({ type: 'rotate', dir: 1 });
   };
 
-  const onBoardCancel = () => {
+  const onStageCancel = () => {
     gesture.current = null;
   };
 
-  const act = (a: Action) => () => dispatch(a);
+  // Locked blocks; the falling piece is drawn separately so it can glide.
+  const next = state.queue[0];
+  const paused = state.paused;
+  const over = state.over;
+  const activePieceCells =
+    state.active && !over ? pieceCells(state.active).filter((c) => c.y >= 0) : [];
+  const activeCellsAll = state.active && !over ? pieceCells(state.active) : [];
 
   return (
-    <div className={state.paused || state.over ? 'app dimmed' : 'app'}>
+    <div className={paused || over ? 'app dimmed' : 'app'}>
       <header className="top">
-        <div className="panel">
-          <span className="label">Hold</span>
-          <div className="slot">{state.hold && <Mini kind={state.hold} />}</div>
-        </div>
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label={paused ? 'Resume' : 'Pause'}
+          onClick={() => dispatch({ type: 'togglePause' })}
+        >
+          {paused ? <PlayIcon /> : <PauseIcon />}
+        </button>
 
-        <div className="stats">
-          <div><span className="label">Score</span><strong>{state.score}</strong></div>
-          <div><span className="label">Lines</span><strong>{state.lines}</strong></div>
-          <div><span className="label">Level</span><strong>{levelOf(state.lines)}</strong></div>
-        </div>
-
-        <div className="panel">
+        <div className="next" aria-label="Next piece">
           <span className="label">Next</span>
-          <div className="slot next">
-            {state.queue.slice(0, 2).map((k, i) => (
-              <Mini key={i} kind={k} />
-            ))}
-          </div>
+          <div className="slot">{next && <Mini kind={next} />}</div>
         </div>
+
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label="Restart"
+          onClick={() => dispatch({ type: 'restart' })}
+        >
+          <RestartIcon />
+        </button>
       </header>
 
-      <div className="board-wrap">
-        <div
-          className="board"
-          role="grid"
-          aria-label="Playfield"
-          style={{ touchAction: 'none' }}
-          onPointerDown={onBoardDown}
-          onPointerMove={onBoardMove}
-          onPointerUp={onBoardUp}
-          onPointerCancel={onBoardCancel}
-        >
-          {view.flat().map((c, i) => (
-            <div
-              key={i}
-              className={[
-                'cell',
-                c.kind ? `k-${c.kind}` : '',
-                c.ghost ? 'ghost' : '',
-              ].join(' ')}
-            />
-          ))}
-        </div>
-
+      <div className="stats-line">
+        <span>
+          Score <strong>{state.score}</strong>
+        </span>
+        <span>
+          Lines <strong>{state.lines}</strong>
+        </span>
+        <span>
+          Level <strong>{levelOf(state.lines)}</strong>
+        </span>
       </div>
 
-      <div className="pad">
-        <div className="pad-row">
-          <PadButton
-            label={state.paused ? 'Resume' : 'Pause'}
-            onPress={act({ type: 'togglePause' })}
-            primary
-          />
-          <PadButton label="Restart" onPress={act({ type: 'restart' })} />
+      <div
+        className="stage"
+        onPointerDown={onStageDown}
+        onPointerMove={onStageMove}
+        onPointerUp={onStageUp}
+        onPointerCancel={onStageCancel}
+      >
+        <div className="board" ref={boardRef} role="grid" aria-label="Playfield">
+          {state.grid.flat().map((kind, i) => (
+            <div key={i} className={kind ? `cell k-${kind}` : 'cell'} />
+          ))}
+
+          {state.active && !over && (
+            <div className="layer">
+              {activeCellsAll.map((c, i) =>
+                c.y < 0 ? null : (
+                  <div
+                    key={`${state.pieceId}-${i}`}
+                    className={`block k-${state.active!.kind}`}
+                    style={{ left: `${c.x * 10}%`, top: `${c.y * 5}%` }}
+                  />
+                ),
+              )}
+            </div>
+          )}
         </div>
       </div>
 

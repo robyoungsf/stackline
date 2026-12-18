@@ -13,9 +13,9 @@ export interface Cell {
 export interface Piece {
   kind: Kind;
   rot: number;
-  /** Column of the 4x4 box's left edge. */
+  /** Column of the box's left edge. */
   x: number;
-  /** Row of the 4x4 box's top edge. May be negative while spawning. */
+  /** Row of the box's top edge. May be negative while spawning. */
   y: number;
 }
 
@@ -25,6 +25,8 @@ export type Rng = () => number;
 export interface GameState {
   grid: Grid;
   active: Piece | null;
+  /** Increments every time a piece spawns. Used to tell new pieces from moved ones. */
+  pieceId: number;
   queue: Kind[];
   bag: Kind[];
   hold: Kind | null;
@@ -46,10 +48,17 @@ export type Action =
   | { type: 'togglePause' }
   | { type: 'restart' };
 
-// Layouts inside a 4x4 box. x = column, y = row (0 is the top row).
+/**
+ * Box size for each piece. Pieces rotate around the centre of their box:
+ * the centre block for 3x3 pieces, and the centre point for I (4x4) and O (2x2).
+ * That keeps every piece turning on its own centre.
+ */
+const SIZE: Record<Kind, number> = { I: 4, O: 2, T: 3, S: 3, Z: 3, J: 3, L: 3 };
+
+// Rotation 0 layouts. x = column, y = row (0 is the top row).
 const BASE: Record<Kind, Cell[]> = {
   I: [{ x: 0, y: 1 }, { x: 1, y: 1 }, { x: 2, y: 1 }, { x: 3, y: 1 }],
-  O: [{ x: 1, y: 1 }, { x: 2, y: 1 }, { x: 1, y: 2 }, { x: 2, y: 2 }],
+  O: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 0, y: 1 }, { x: 1, y: 1 }],
   T: [{ x: 1, y: 0 }, { x: 0, y: 1 }, { x: 1, y: 1 }, { x: 2, y: 1 }],
   S: [{ x: 1, y: 0 }, { x: 2, y: 0 }, { x: 0, y: 1 }, { x: 1, y: 1 }],
   Z: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 2, y: 1 }],
@@ -58,11 +67,12 @@ const BASE: Record<Kind, Cell[]> = {
 };
 
 export function shapeCells(kind: Kind, rot: number): Cell[] {
+  const n = SIZE[kind];
   let cells = BASE[kind];
   const turns = ((rot % 4) + 4) % 4;
   for (let i = 0; i < turns; i++) {
-    // One clockwise quarter turn inside the 4x4 box.
-    cells = cells.map((c) => ({ x: 3 - c.y, y: c.x }));
+    // One clockwise quarter turn inside the box, about its centre.
+    cells = cells.map((c) => ({ x: n - 1 - c.y, y: c.x }));
   }
   return cells;
 }
@@ -123,9 +133,11 @@ function pullKind(bag: Kind[], rng: Rng): { kind: Kind; bag: Kind[] } {
 }
 
 function spawn(state: GameState, kind: Kind): GameState {
-  const piece: Piece = { kind, rot: 0, x: 3, y: -1 };
-  if (fits(state.grid, piece)) return { ...state, active: piece };
-  return { ...state, active: null, over: true };
+  const n = SIZE[kind];
+  const piece: Piece = { kind, rot: 0, x: Math.floor((WIDTH - n) / 2), y: -1 };
+  const pieceId = state.pieceId + 1;
+  if (fits(state.grid, piece)) return { ...state, active: piece, pieceId };
+  return { ...state, active: null, over: true, pieceId };
 }
 
 /** Starts the front of the queue and refills the queue from the bag. */
@@ -162,7 +174,8 @@ function stepDown(state: GameState, rng: Rng, scores: boolean): GameState {
   return lockAndAdvance(state, rng);
 }
 
-export function createGame(rng: Rng = Math.random): GameState {
+/** `firstId` keeps piece ids increasing across restarts. */
+export function createGame(rng: Rng = Math.random, firstId = 0): GameState {
   let bag: Kind[] = [];
   const queue: Kind[] = [];
   for (let i = 0; i < 3; i++) {
@@ -173,6 +186,7 @@ export function createGame(rng: Rng = Math.random): GameState {
   const base: GameState = {
     grid: emptyGrid(),
     active: null,
+    pieceId: firstId,
     queue,
     bag,
     hold: null,
@@ -186,7 +200,7 @@ export function createGame(rng: Rng = Math.random): GameState {
 }
 
 export function reduce(state: GameState, action: Action, rng: Rng = Math.random): GameState {
-  if (action.type === 'restart') return createGame(rng);
+  if (action.type === 'restart') return createGame(rng, state.pieceId + 1);
   if (action.type === 'togglePause') return state.over ? state : { ...state, paused: !state.paused };
   if (state.over || state.paused || !state.active) return state;
 

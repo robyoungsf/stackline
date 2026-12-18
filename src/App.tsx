@@ -233,8 +233,8 @@ export default function App() {
       className={[
         'app',
         paused || over ? 'dimmed' : '',
-        // Try the version without grid lines: add ?grid=off to the address.
-        new URLSearchParams(window.location.search).get('grid') === 'off' ? 'nogrid' : '',
+        // No grid lines by default. Add ?grid=on to the address to show them.
+        new URLSearchParams(window.location.search).get('grid') === 'on' ? '' : 'nogrid',
       ]
         .filter(Boolean)
         .join(' ')}

@@ -17,6 +17,16 @@ html, body, #root {
   color: var(--ink);
 }
 
+/* Lock the page so swipes never scroll it or trigger pull-to-refresh. */
+html, body {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+}
+
 body { -webkit-tap-highlight-color: transparent; }
 
 .app {
@@ -27,7 +37,8 @@ body { -webkit-tap-highlight-color: transparent; }
   gap: 12px;
   padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
   user-select: none;
-  touch-action: manipulation;
+  touch-action: none;
+  overscroll-behavior: none;
 }
 
 /* Header */

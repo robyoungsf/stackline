@@ -280,6 +280,23 @@ export default function App() {
         </div>
       </div>
 
+      {over && (
+        <div className="modal" role="dialog" aria-modal="true" aria-label="Game over">
+          <div className="modal-box">
+            <h2>Game over</h2>
+            <p className="modal-label">Final score</p>
+            <strong className="final">{state.score}</strong>
+            <button
+              type="button"
+              className="play-again"
+              onClick={() => dispatch({ type: 'restart' })}
+            >
+              Play again
+            </button>
+          </div>
+        </div>
+      )}
+
       <p className="hint">
         ← → move · ↓ soft drop · ↑ / X rotate · Z rotate back · Space hard drop · C hold · P pause · R restart
       </p>

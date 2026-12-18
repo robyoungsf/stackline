@@ -5,7 +5,6 @@ import {
   Kind,
   WIDTH,
   createGame,
-  ghostOf,
   levelOf,
   pieceCells,
   reduce,
@@ -73,6 +72,14 @@ function PadButton({
 
 export default function App() {
   const [state, dispatch] = useReducer(reducer, undefined, () => createGame());
+
+  // Block all page-level touch movement so swipes never scroll or pull-to-refresh.
+  // Pointer events on the board still work.
+  useEffect(() => {
+    const block = (e: TouchEvent) => e.preventDefault();
+    document.addEventListener('touchmove', block, { passive: false });
+    return () => document.removeEventListener('touchmove', block);
+  }, []);
 
   // Gravity. Restarts whenever the speed changes or the game pauses/ends.
   const ms = gravityMs(state.lines);
@@ -144,9 +151,6 @@ export default function App() {
     row.map((kind) => ({ kind, ghost: false })),
   );
   if (state.active && !state.over) {
-    for (const { x, y } of pieceCells(ghostOf(state.grid, state.active))) {
-      if (y >= 0) view[y][x] = { kind: state.active.kind, ghost: true };
-    }
     for (const { x, y } of pieceCells(state.active)) {
       if (y >= 0) view[y][x] = { kind: state.active.kind, ghost: false };
     }

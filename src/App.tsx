@@ -277,14 +277,6 @@ export default function App() {
 
       <div className="pad">
         <div className="pad-row">
-          <PadButton label="◀" repeat onPress={act({ type: 'left' })} />
-          <PadButton label="▶" repeat onPress={act({ type: 'right' })} />
-          <PadButton label="⟳" onPress={act({ type: 'rotate', dir: 1 })} />
-          <PadButton label="▼" repeat onPress={act({ type: 'softDrop' })} />
-        </div>
-        <div className="pad-row">
-          <PadButton label="Hold" onPress={act({ type: 'hold' })} />
-          <PadButton label="Drop" onPress={act({ type: 'hardDrop' })} />
           <PadButton label={state.paused ? 'Resume' : 'Pause'} onPress={act({ type: 'togglePause' })} />
           <PadButton label="Restart" onPress={act({ type: 'restart' })} />
         </div>

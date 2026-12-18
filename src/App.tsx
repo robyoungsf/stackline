@@ -31,7 +31,7 @@ function Mini({ kind }: { kind: Kind }) {
 
 function PauseIcon() {
   return (
-    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
       <rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor" />
       <rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor" />
     </svg>
@@ -183,7 +183,8 @@ export default function App() {
 
     const cell = cellWidth();
 
-    const targetX = Math.trunc(dx / cell);
+    // One step per 60% of a cell of drag, so sideways moves track the thumb closely.
+    const targetX = Math.trunc(dx / (cell * 0.6));
     for (; g.stepsX < targetX; g.stepsX++) dispatch({ type: 'right' });
     for (; g.stepsX > targetX; g.stepsX--) dispatch({ type: 'left' });
 

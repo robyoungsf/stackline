@@ -155,6 +155,7 @@ export default function App() {
     stepsX: number;
     stepsDown: number;
     moved: boolean;
+    pieceId: number;
   } | null>(null);
 
   /** Width of one board column, in screen pixels. */
@@ -170,12 +171,24 @@ export default function App() {
       stepsX: 0,
       stepsDown: 0,
       moved: false,
+      pieceId: state.pieceId,
     };
   };
 
   const onStageMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     const g = gesture.current;
     if (!g || g.id !== e.pointerId) return;
+
+    // A new piece has spawned since the last move (the old one locked while the
+    // finger was down). Restart the drag from here so the new piece only follows
+    // movement made after it appeared.
+    if (g.pieceId !== state.pieceId) {
+      g.pieceId = state.pieceId;
+      g.startX = e.clientX;
+      g.startY = e.clientY;
+      g.stepsX = 0;
+      g.stepsDown = 0;
+    }
 
     const dx = e.clientX - g.startX;
     const dy = e.clientY - g.startY;

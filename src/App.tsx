@@ -229,30 +229,21 @@ export default function App() {
   const activeCellsAll = state.active && !over ? pieceCells(state.active) : [];
 
   return (
-    <div className={paused || over ? 'app dimmed' : 'app'}>
+    <div
+      className={[
+        'app',
+        paused || over ? 'dimmed' : '',
+        // Try the version without grid lines: add ?grid=off to the address.
+        new URLSearchParams(window.location.search).get('grid') === 'off' ? 'nogrid' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    >
       <header className="top">
-        <button
-          type="button"
-          className="icon-btn"
-          aria-label="Restart"
-          onClick={() => dispatch({ type: 'restart' })}
-        >
-          <RestartIcon />
-        </button>
-
         <div className="next" aria-label="Next piece">
           <span className="label">Next</span>
           <div className="slot">{next && <Mini kind={next} />}</div>
         </div>
-
-        <button
-          type="button"
-          className="icon-btn"
-          aria-label={paused ? 'Resume' : 'Pause'}
-          onClick={() => dispatch({ type: 'togglePause' })}
-        >
-          {paused ? <PlayIcon /> : <PauseIcon />}
-        </button>
       </header>
 
       <div className="stats-line">
@@ -293,6 +284,25 @@ export default function App() {
             </div>
           )}
         </div>
+      </div>
+
+      <div className="controls">
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label="Restart"
+          onClick={() => dispatch({ type: 'restart' })}
+        >
+          <RestartIcon />
+        </button>
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label={paused ? 'Resume' : 'Pause'}
+          onClick={() => dispatch({ type: 'togglePause' })}
+        >
+          {paused ? <PlayIcon /> : <PauseIcon />}
+        </button>
       </div>
 
       {over && (

@@ -183,8 +183,9 @@ export default function App() {
 
     const cell = cellWidth();
 
-    // One step per 60% of a cell of drag, so sideways moves track the thumb closely.
-    const targetX = Math.trunc(dx / (cell * 0.6));
+    // One column per column of drag, rounded to the nearest, so the piece stays
+    // with the finger and lands on a column rather than running ahead.
+    const targetX = Math.round(dx / cell);
     for (; g.stepsX < targetX; g.stepsX++) dispatch({ type: 'right' });
     for (; g.stepsX > targetX; g.stepsX--) dispatch({ type: 'left' });
 

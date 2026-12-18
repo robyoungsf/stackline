@@ -35,11 +35,13 @@ function PadButton({
   onPress,
   repeat = false,
   wide = false,
+  primary = false,
 }: {
   label: string;
   onPress: () => void;
   repeat?: boolean;
   wide?: boolean;
+  primary?: boolean;
 }) {
   const timer = useRef<number | undefined>(undefined);
 
@@ -55,7 +57,7 @@ function PadButton({
   return (
     <button
       type="button"
-      className={`pad-btn${wide ? ' wide' : ''}`}
+      className={`pad-btn${wide ? ' wide' : ''}${primary ? ' primary' : ''}`}
       onPointerDown={(e) => {
         e.preventDefault();
         onPress();
@@ -215,7 +217,7 @@ export default function App() {
   const act = (a: Action) => () => dispatch(a);
 
   return (
-    <div className="app">
+    <div className={state.paused || state.over ? 'app dimmed' : 'app'}>
       <header className="top">
         <div className="panel">
           <span className="label">Hold</span>
@@ -261,27 +263,15 @@ export default function App() {
           ))}
         </div>
 
-        {(state.over || state.paused) && (
-          <div className="overlay">
-            <div className="overlay-box">
-              <h2>{state.over ? 'Game over' : 'Paused'}</h2>
-              {state.over ? (
-                <button type="button" className="pad-btn wide" onClick={act({ type: 'restart' })}>
-                  Play again
-                </button>
-              ) : (
-                <button type="button" className="pad-btn wide" onClick={act({ type: 'togglePause' })}>
-                  Resume
-                </button>
-              )}
-            </div>
-          </div>
-        )}
       </div>
 
       <div className="pad">
         <div className="pad-row">
-          <PadButton label={state.paused ? 'Resume' : 'Pause'} onPress={act({ type: 'togglePause' })} />
+          <PadButton
+            label={state.paused ? 'Resume' : 'Pause'}
+            onPress={act({ type: 'togglePause' })}
+            primary
+          />
           <PadButton label="Restart" onPress={act({ type: 'restart' })} />
         </div>
       </div>

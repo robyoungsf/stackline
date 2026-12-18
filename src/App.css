@@ -109,6 +109,8 @@ body { -webkit-tap-highlight-color: transparent; }
   position: relative;
   flex: 1;
   min-height: 0;
+  padding-bottom: 28px;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -190,6 +192,8 @@ body { -webkit-tap-highlight-color: transparent; }
   display: flex;
   flex-direction: column;
   gap: 8px;
+  margin-top: auto;
+  margin-bottom: 8px;
 }
 
 .pad-row {
@@ -212,6 +216,12 @@ body { -webkit-tap-highlight-color: transparent; }
 
 .pad-btn:active { background: #2a2a44; }
 .pad-btn.wide { padding: 0 24px; min-height: 44px; }
+
+/* Paused or game over: dim the screen; the Pause/Resume button stays bright. */
+.top, .board-wrap { transition: opacity 0.2s; }
+.app.dimmed .top,
+.app.dimmed .board-wrap { opacity: 0.25; }
+.app.dimmed .pad-btn:not(.primary) { opacity: 0.35; }
 
 .hint {
   margin: 0;

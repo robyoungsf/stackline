@@ -187,7 +187,9 @@ export default function App() {
     for (; g.stepsX < targetX; g.stepsX++) dispatch({ type: 'right' });
     for (; g.stepsX > targetX; g.stepsX--) dispatch({ type: 'left' });
 
-    const targetDown = Math.max(0, Math.trunc(dy / cell));
+    // Rows are as tall as they are wide, so this is about one row per cell-width
+    // of drag, cut to 60% so a slide-down follows the thumb closely.
+    const targetDown = Math.max(0, Math.trunc(dy / (cell * 0.6)));
     for (; g.stepsDown < targetDown; g.stepsDown++) dispatch({ type: 'softDrop' });
   };
 
@@ -217,10 +219,10 @@ export default function App() {
         <button
           type="button"
           className="icon-btn"
-          aria-label={paused ? 'Resume' : 'Pause'}
-          onClick={() => dispatch({ type: 'togglePause' })}
+          aria-label="Restart"
+          onClick={() => dispatch({ type: 'restart' })}
         >
-          {paused ? <PlayIcon /> : <PauseIcon />}
+          <RestartIcon />
         </button>
 
         <div className="next" aria-label="Next piece">
@@ -231,10 +233,10 @@ export default function App() {
         <button
           type="button"
           className="icon-btn"
-          aria-label="Restart"
-          onClick={() => dispatch({ type: 'restart' })}
+          aria-label={paused ? 'Resume' : 'Pause'}
+          onClick={() => dispatch({ type: 'togglePause' })}
         >
-          <RestartIcon />
+          {paused ? <PlayIcon /> : <PauseIcon />}
         </button>
       </header>
 

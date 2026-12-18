@@ -1,8 +1,9 @@
-import { useEffect, useReducer, useRef } from 'react';
+import { useEffect, useReducer, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import {
   Action,
   GameState,
   Kind,
+  WIDTH,
   createGame,
   ghostOf,
   levelOf,
@@ -151,6 +152,62 @@ export default function App() {
     }
   }
 
+  // Touch controls on the board.
+  //   Tap: rotate.  Slide sideways: move.  Slide down: soft drop.
+  const gesture = useRef<{
+    id: number;
+    startX: number;
+    startY: number;
+    startTime: number;
+    stepsX: number;
+    stepsDown: number;
+    moved: boolean;
+  } | null>(null);
+
+  const onBoardDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    gesture.current = {
+      id: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      startTime: performance.now(),
+      stepsX: 0,
+      stepsDown: 0,
+      moved: false,
+    };
+  };
+
+  const onBoardMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const g = gesture.current;
+    if (!g || g.id !== e.pointerId) return;
+
+    const dx = e.clientX - g.startX;
+    const dy = e.clientY - g.startY;
+    if (Math.hypot(dx, dy) > 8) g.moved = true;
+
+    // One step per board cell of travel.
+    const cell = e.currentTarget.getBoundingClientRect().width / WIDTH;
+
+    const targetX = Math.trunc(dx / cell);
+    for (; g.stepsX < targetX; g.stepsX++) dispatch({ type: 'right' });
+    for (; g.stepsX > targetX; g.stepsX--) dispatch({ type: 'left' });
+
+    const targetDown = Math.max(0, Math.trunc(dy / cell));
+    for (; g.stepsDown < targetDown; g.stepsDown++) dispatch({ type: 'softDrop' });
+  };
+
+  const onBoardUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const g = gesture.current;
+    if (!g || g.id !== e.pointerId) return;
+    gesture.current = null;
+    const quick = performance.now() - g.startTime < 400;
+    if (!g.moved && quick) dispatch({ type: 'rotate', dir: 1 });
+  };
+
+  const onBoardCancel = () => {
+    gesture.current = null;
+  };
+
   const act = (a: Action) => () => dispatch(a);
 
   return (
@@ -178,7 +235,16 @@ export default function App() {
       </header>
 
       <div className="board-wrap">
-        <div className="board" role="grid" aria-label="Playfield">
+        <div
+          className="board"
+          role="grid"
+          aria-label="Playfield"
+          style={{ touchAction: 'none' }}
+          onPointerDown={onBoardDown}
+          onPointerMove={onBoardMove}
+          onPointerUp={onBoardUp}
+          onPointerCancel={onBoardCancel}
+        >
           {view.flat().map((c, i) => (
             <div
               key={i}

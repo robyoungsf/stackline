@@ -166,8 +166,9 @@ body { -webkit-tap-highlight-color: transparent; }
   width: 10%;
   height: 5%;
   /* Smooth glide between cells. New pieces skip this (they mount in place). */
-  /* Short, firm settle: the piece stops where it should, with no drift. */
-  transition: left 35ms cubic-bezier(0.2, 0.8, 0.2, 1), top 35ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* Sideways moves are instant, so a piece stops exactly where your finger does.
+     Only the fall eases, and only briefly. */
+  transition: top 30ms ease-out;
 }
 
 /* Piece colors (original palette) */

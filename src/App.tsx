@@ -146,7 +146,13 @@ export default function App() {
   }, []);
 
   // Touch on the whole play area (not just the grid):
-  //   Tap: rotate.  Slide sideways: move.  Slide down: soft drop.
+  //   Tap: rotate.
+  //   Slide sideways: one column per column of travel, then it stops with your finger.
+  //   Slide down: soft drop.  Quick downward flick: hard drop.
+  // The first real movement decides the direction (sideways or down), so a
+  // slightly diagonal swipe can't both slide and drop.
+  const LOCK_PX = 10; // movement needed before the direction is decided
+
   const gesture = useRef<{
     id: number;
     startX: number;
@@ -155,7 +161,9 @@ export default function App() {
     stepsX: number;
     stepsDown: number;
     moved: boolean;
+    axis: 'x' | 'y' | null;
     pieceId: number;
+    samples: { y: number; t: number }[];
   } | null>(null);
 
   /** Width of one board column, in screen pixels. */
@@ -163,15 +171,18 @@ export default function App() {
 
   const onStageDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
+    const now = performance.now();
     gesture.current = {
       id: e.pointerId,
       startX: e.clientX,
       startY: e.clientY,
-      startTime: performance.now(),
+      startTime: now,
       stepsX: 0,
       stepsDown: 0,
       moved: false,
+      axis: null,
       pieceId: state.pieceId,
+      samples: [{ y: e.clientY, t: now }],
     };
   };
 
@@ -180,40 +191,69 @@ export default function App() {
     if (!g || g.id !== e.pointerId) return;
 
     // A new piece has spawned since the last move (the old one locked while the
-    // finger was down). Restart the drag from here so the new piece only follows
-    // movement made after it appeared.
+    // finger was down). Restart the drag from here, so the new piece only
+    // follows movement made after it appeared.
     if (g.pieceId !== state.pieceId) {
       g.pieceId = state.pieceId;
       g.startX = e.clientX;
       g.startY = e.clientY;
       g.stepsX = 0;
       g.stepsDown = 0;
+      g.axis = null;
     }
+
+    const now = performance.now();
+    g.samples.push({ y: e.clientY, t: now });
+    if (g.samples.length > 6) g.samples.shift();
 
     const dx = e.clientX - g.startX;
     const dy = e.clientY - g.startY;
     if (Math.hypot(dx, dy) > 8) g.moved = true;
 
+    if (g.axis === null && Math.hypot(dx, dy) > LOCK_PX) {
+      g.axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+    }
+
     const cell = cellWidth();
 
-    // One column per column of drag, rounded to the nearest, so the piece stays
-    // with the finger and lands on a column rather than running ahead.
-    const targetX = Math.round(dx / cell);
-    for (; g.stepsX < targetX; g.stepsX++) dispatch({ type: 'right' });
-    for (; g.stepsX > targetX; g.stepsX--) dispatch({ type: 'left' });
-
-    // Rows are as tall as they are wide, so this is about one row per cell-width
-    // of drag, cut to 60% so a slide-down follows the thumb closely.
-    const targetDown = Math.max(0, Math.trunc(dy / (cell * 0.6)));
-    for (; g.stepsDown < targetDown; g.stepsDown++) dispatch({ type: 'softDrop' });
+    if (g.axis === 'x') {
+      // One column per column of drag, so the piece stays with the finger.
+      const targetX = Math.round(dx / cell);
+      for (; g.stepsX < targetX; g.stepsX++) dispatch({ type: 'right' });
+      for (; g.stepsX > targetX; g.stepsX--) dispatch({ type: 'left' });
+    } else if (g.axis === 'y') {
+      // About one row per 60% of a column of downward drag. Upward drag does nothing.
+      const targetDown = Math.max(0, Math.trunc(dy / (cell * 0.6)));
+      for (; g.stepsDown < targetDown; g.stepsDown++) dispatch({ type: 'softDrop' });
+    }
   };
 
   const onStageUp = (e: ReactPointerEvent<HTMLDivElement>) => {
     const g = gesture.current;
     if (!g || g.id !== e.pointerId) return;
     gesture.current = null;
-    const quick = performance.now() - g.startTime < 400;
-    if (!g.moved && quick) dispatch({ type: 'rotate', dir: 1 });
+    const now = performance.now();
+
+    if (!g.moved && now - g.startTime < 400) {
+      dispatch({ type: 'rotate', dir: 1 });
+      return;
+    }
+
+    // Flick: a fast, clearly downward release drops the piece. Speed is measured
+    // over the last 80 ms only, so a finger that slows down before lifting doesn't count.
+    if (g.axis === 'y') {
+      const recent = g.samples.filter((s) => now - s.t <= 80);
+      if (recent.length >= 2) {
+        const first = recent[0];
+        const last = recent[recent.length - 1];
+        const elapsed = Math.max(1, last.t - first.t);
+        const speed = (last.y - first.y) / elapsed; // px per ms, downward is positive
+        const distance = e.clientY - g.startY;
+        if (speed > 1.0 && distance > cellWidth() * 1.5 && now - last.t < 60) {
+          dispatch({ type: 'hardDrop' });
+        }
+      }
+    }
   };
 
   const onStageCancel = () => {

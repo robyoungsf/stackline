@@ -118,3 +118,48 @@ describe('reduce', () => {
     expect(new Set(spawned).size).toBe(KINDS.length);
   });
 });
+
+describe('stack lines', () => {
+  it('a four-row clear adds the bonus and bumps stackLineId', () => {
+    const base = createGame(constantRng);
+    const grid = emptyGrid();
+    for (let y = HEIGHT - 4; y < HEIGHT; y++) {
+      for (let x = 0; x < WIDTH - 1; x++) grid[y][x] = 'O';
+    }
+    // Vertical I in the open column 9, resting on the floor.
+    const state = {
+      ...base,
+      grid,
+      active: { kind: 'I' as Kind, rot: 1, x: 7, y: HEIGHT - 4 },
+      score: 0,
+      lines: 0,
+      stackLineId: 0,
+      lastBonus: 0,
+    };
+    const after = reduce(state, { type: 'hardDrop' }, constantRng);
+    expect(after.lines).toBe(4);
+    expect(after.stackLineId).toBe(1);
+    expect(after.lastBonus).toBe(500);
+    expect(after.score).toBe(800 + 500);
+  });
+
+  it('a three-row clear is not a stack line', () => {
+    const base = createGame(constantRng);
+    const grid = emptyGrid();
+    for (let y = HEIGHT - 3; y < HEIGHT; y++) {
+      for (let x = 0; x < WIDTH - 1; x++) grid[y][x] = 'O';
+    }
+    const state = {
+      ...base,
+      grid,
+      active: { kind: 'I' as Kind, rot: 1, x: 7, y: HEIGHT - 4 },
+      score: 0,
+      lines: 0,
+      stackLineId: 0,
+      lastBonus: 0,
+    };
+    const after = reduce(state, { type: 'hardDrop' }, constantRng);
+    expect(after.stackLineId).toBe(0);
+    expect(after.lastBonus).toBe(0);
+  });
+});

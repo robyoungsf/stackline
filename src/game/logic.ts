@@ -35,7 +35,14 @@ export interface GameState {
   lines: number;
   over: boolean;
   paused: boolean;
+  /** Increments on every four-row clear ("stack line"). The UI keys its celebration on it. */
+  stackLineId: number;
+  /** Points awarded for the most recent stack line. */
+  lastBonus: number;
 }
+
+/** Extra points for a stack line (four rows at once), per level. */
+export const STACK_LINE_BONUS = 500;
 
 export type Action =
   | { type: 'left' }
@@ -151,15 +158,20 @@ function lockAndAdvance(state: GameState, rng: Rng): GameState {
   if (!state.active) return state;
   const locked = lockPiece(state.grid, state.active);
   const { grid, cleared } = clearRows(locked);
-  const points = cleared > 0 ? [0, 100, 300, 500, 800][cleared] * levelOf(state.lines) : 0;
+  const level = levelOf(state.lines);
+  const base = cleared > 0 ? [0, 100, 300, 500, 800][cleared] * level : 0;
+  const stackLine = cleared === 4;
+  const bonus = stackLine ? STACK_LINE_BONUS * level : 0;
   return spawnFromQueue(
     {
       ...state,
       grid,
       active: null,
-      score: state.score + points,
+      score: state.score + base + bonus,
       lines: state.lines + cleared,
       canHold: true,
+      stackLineId: stackLine ? state.stackLineId + 1 : state.stackLineId,
+      lastBonus: stackLine ? bonus : state.lastBonus,
     },
     rng,
   );
@@ -195,6 +207,8 @@ export function createGame(rng: Rng = Math.random, firstId = 0): GameState {
     lines: 0,
     over: false,
     paused: false,
+    stackLineId: 0,
+    lastBonus: 0,
   };
   return spawnFromQueue(base, rng);
 }

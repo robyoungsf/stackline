@@ -324,6 +324,16 @@ export default function App() {
             </div>
           )}
         </div>
+
+        {state.stackLineId > 0 && (
+          <div key={state.stackLineId} className="stack-flash" aria-live="polite">
+            <div className="stack-burst" />
+            <div className="stack-text">
+              <strong>STACK LINE!</strong>
+              <span>+{state.lastBonus}</span>
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="controls">

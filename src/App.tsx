@@ -275,8 +275,6 @@ export default function App() {
         paused || over ? 'dimmed' : '',
         // No grid lines by default. Add ?grid=on to the address to show them.
         new URLSearchParams(window.location.search).get('grid') === 'on' ? '' : 'nogrid',
-        // Original 8-bit look: add ?theme=8bit to the address.
-        new URLSearchParams(window.location.search).get('theme') === '8bit' ? 'theme-8bit' : '',
       ]
         .filter(Boolean)
         .join(' ')}

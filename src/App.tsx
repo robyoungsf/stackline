@@ -219,12 +219,12 @@ export default function App() {
     if (g.axis === 'x') {
       // One column per column of drag, so the piece stays with the finger.
       const targetX = Math.round(dx / cell);
-      for (; g.stepsX < targetX; g.stepsX++) dispatch({ type: 'right' });
-      for (; g.stepsX > targetX; g.stepsX--) dispatch({ type: 'left' });
+      for (; g.stepsX < targetX; g.stepsX++) dispatch({ type: 'right', pieceId: g.pieceId });
+      for (; g.stepsX > targetX; g.stepsX--) dispatch({ type: 'left', pieceId: g.pieceId });
     } else if (g.axis === 'y') {
       // About one row per 60% of a column of downward drag. Upward drag does nothing.
       const targetDown = Math.max(0, Math.trunc(dy / (cell * 0.6)));
-      for (; g.stepsDown < targetDown; g.stepsDown++) dispatch({ type: 'softDrop' });
+      for (; g.stepsDown < targetDown; g.stepsDown++) dispatch({ type: 'softDrop', pieceId: g.pieceId });
     }
   };
 
@@ -235,7 +235,7 @@ export default function App() {
     const now = performance.now();
 
     if (!g.moved && now - g.startTime < 400) {
-      dispatch({ type: 'rotate', dir: 1 });
+      dispatch({ type: 'rotate', dir: 1, pieceId: g.pieceId });
       return;
     }
 
@@ -250,7 +250,7 @@ export default function App() {
         const speed = (last.y - first.y) / elapsed; // px per ms, downward is positive
         const distance = e.clientY - g.startY;
         if (speed > 1.0 && distance > cellWidth() * 1.5 && now - last.t < 60) {
-          dispatch({ type: 'hardDrop' });
+          dispatch({ type: 'hardDrop', pieceId: g.pieceId });
         }
       }
     }

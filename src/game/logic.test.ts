@@ -163,3 +163,15 @@ describe('stack lines', () => {
     expect(after.lastBonus).toBe(0);
   });
 });
+
+describe('gesture actions from a locked piece', () => {
+  it('ignores a sideways or drop action tagged with an older piece id', () => {
+    const game = createGame(constantRng);
+    const stale = game.pieceId - 1;
+    const x = game.active!.x;
+    expect(reduce(game, { type: 'right', pieceId: stale }, constantRng)).toBe(game);
+    expect(reduce(game, { type: 'softDrop', pieceId: stale }, constantRng)).toBe(game);
+    expect(reduce(game, { type: 'hardDrop', pieceId: stale }, constantRng)).toBe(game);
+    expect(reduce(game, { type: 'right', pieceId: game.pieceId }, constantRng).active!.x).toBe(x + 1);
+  });
+});

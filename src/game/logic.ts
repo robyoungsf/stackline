@@ -44,12 +44,17 @@ export interface GameState {
 /** Extra points for a stack line (four rows at once), per level. */
 export const STACK_LINE_BONUS = 500;
 
+/**
+ * Actions from a touch gesture carry the piece id the gesture started on. If that
+ * piece has already locked, the action is ignored, so a drag that was still
+ * in progress can't push the next piece.
+ */
 export type Action =
-  | { type: 'left' }
-  | { type: 'right' }
-  | { type: 'rotate'; dir: 1 | -1 }
-  | { type: 'softDrop' }
-  | { type: 'hardDrop' }
+  | { type: 'left'; pieceId?: number }
+  | { type: 'right'; pieceId?: number }
+  | { type: 'rotate'; dir: 1 | -1; pieceId?: number }
+  | { type: 'softDrop'; pieceId?: number }
+  | { type: 'hardDrop'; pieceId?: number }
   | { type: 'hold' }
   | { type: 'tick' }
   | { type: 'togglePause' }
@@ -217,6 +222,8 @@ export function reduce(state: GameState, action: Action, rng: Rng = Math.random)
   if (action.type === 'restart') return createGame(rng, state.pieceId + 1);
   if (action.type === 'togglePause') return state.over ? state : { ...state, paused: !state.paused };
   if (state.over || state.paused || !state.active) return state;
+  const tagged = 'pieceId' in action ? action.pieceId : undefined;
+  if (tagged !== undefined && tagged !== state.pieceId) return state;
 
   const p = state.active;
 

@@ -54,8 +54,9 @@ body { -webkit-tap-highlight-color: transparent; }
   width: min(94vw, 460px);
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin-top: auto;
+  justify-content: center;
+  gap: 14px;
+  margin: 12px auto 0;
 }
 
 .icon-btn {
@@ -297,6 +298,28 @@ body { -webkit-tap-highlight-color: transparent; }
   font-size: 1rem;
   cursor: pointer;
 }
+
+.board-box { min-width: min(86vw, 320px); }
+
+.scores {
+  width: 100%;
+  margin: 10px 0 18px;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.scores th {
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.scores th, .scores td { padding: 6px 8px; text-align: right; }
+.scores th:first-child, .scores td:first-child { text-align: left; color: var(--muted); }
+.scores tr.best td { color: #f5d76e; font-weight: 700; }
 
 /* No-grid version (?grid=off): darker page, lighter play area, no lines */
 .app.nogrid {

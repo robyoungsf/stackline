@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useReducer, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import {
   Action,
   GameState,
@@ -10,6 +10,7 @@ import {
   reduce,
   shapeCells,
 } from './game/logic';
+import { addEntry, loadLeaderboard, saveLeaderboard, type Entry } from './game/leaderboard';
 
 const reducer = (state: GameState, action: Action) => reduce(state, action);
 
@@ -46,6 +47,27 @@ function PlayIcon() {
   );
 }
 
+function TrophyIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+      <path
+        d="M7 4h10v5a5 5 0 0 1-10 0z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      <path d="M7 6H4.5a2.5 2.5 0 0 0 2.5 4M17 6h2.5a2.5 2.5 0 0 1-2.5 4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      <path d="M12 14v4M8.5 20h7M9.5 18h5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function formatDate(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
 function RestartIcon() {
   return (
     <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
@@ -71,6 +93,47 @@ function RestartIcon() {
 export default function App() {
   const [state, dispatch] = useReducer(reducer, undefined, () => createGame());
   const boardRef = useRef<HTMLDivElement>(null);
+  const [leaderboard, setLeaderboard] = useState<Entry[]>(loadLeaderboard);
+  const [showBoard, setShowBoard] = useState(false);
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const recordedPiece = useRef(-1); // the finished run already saved (by piece id)
+  const pausedByBoard = useRef(false);
+
+  const record = (score: number, lines: number) => {
+    const next = addEntry(loadLeaderboard(), { score, lines, date: new Date().toISOString() });
+    saveLeaderboard(next);
+    setLeaderboard(next);
+  };
+
+  // A run ends at game over: save it once.
+  useEffect(() => {
+    if (!state.over || recordedPiece.current === state.pieceId) return;
+    recordedPiece.current = state.pieceId;
+    record(state.score, state.lines);
+  }, [state.over, state.pieceId, state.score, state.lines]);
+
+  // Restarting mid-run also saves that run. Uses the latest state, so the keyboard can call it too.
+  const restartRun = () => {
+    const s = stateRef.current;
+    if (!s.over && (s.score > 0 || s.lines > 0)) record(s.score, s.lines);
+    dispatch({ type: 'restart' });
+  };
+  const restartRef = useRef(restartRun);
+  restartRef.current = restartRun;
+
+  const openBoard = () => {
+    if (!stateRef.current.paused && !stateRef.current.over) {
+      dispatch({ type: 'togglePause' });
+      pausedByBoard.current = true;
+    }
+    setShowBoard(true);
+  };
+  const closeBoard = () => {
+    setShowBoard(false);
+    if (pausedByBoard.current && stateRef.current.paused) dispatch({ type: 'togglePause' });
+    pausedByBoard.current = false;
+  };
 
   // Block all page-level touch movement so swipes never scroll or pull-to-refresh.
   // Pointer events on the play area still work.
@@ -124,8 +187,9 @@ export default function App() {
           break;
         case 'r':
         case 'R':
-          action = { type: 'restart' };
-          break;
+          e.preventDefault();
+          restartRef.current();
+          return;
       }
       if (action) {
         e.preventDefault();
@@ -341,7 +405,7 @@ export default function App() {
           type="button"
           className="icon-btn"
           aria-label="Restart"
-          onClick={() => dispatch({ type: 'restart' })}
+          onClick={() => restartRun()}
         >
           <RestartIcon />
         </button>
@@ -352,6 +416,9 @@ export default function App() {
           onClick={() => dispatch({ type: 'togglePause' })}
         >
           {paused ? <PlayIcon /> : <PauseIcon />}
+        </button>
+        <button type="button" className="icon-btn" aria-label="Leaderboard" onClick={openBoard}>
+          <TrophyIcon />
         </button>
       </div>
 
@@ -364,9 +431,44 @@ export default function App() {
             <button
               type="button"
               className="play-again"
-              onClick={() => dispatch({ type: 'restart' })}
+              onClick={() => restartRun()}
             >
               Play again
+            </button>
+          </div>
+        </div>
+      )}
+
+      {showBoard && (
+        <div className="modal" role="dialog" aria-modal="true" aria-label="Leaderboard">
+          <div className="modal-box board-box">
+            <h2>Leaderboard</h2>
+            {leaderboard.length === 0 ? (
+              <p className="modal-label">No runs yet</p>
+            ) : (
+              <table className="scores">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Score</th>
+                    <th>Lines</th>
+                    <th>Date</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {leaderboard.map((e, i) => (
+                    <tr key={i} className={i === 0 ? 'best' : undefined}>
+                      <td>{i + 1}</td>
+                      <td>{e.score}</td>
+                      <td>{e.lines}</td>
+                      <td>{formatDate(e.date)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            <button type="button" className="play-again" onClick={closeBoard}>
+              Close
             </button>
           </div>
         </div>
